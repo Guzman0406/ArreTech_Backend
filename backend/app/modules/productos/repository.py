@@ -52,3 +52,9 @@ async def actualizar_producto(db: AsyncSession, producto: Producto, cambios: dic
     await db.commit()
     await db.refresh(producto)
     return producto
+
+
+async def obtener_producto_por_id(db: AsyncSession, id_producto: int) -> Producto | None:
+    stmt = select(Producto).where(Producto.id == id_producto, Producto.deleted_at.is_(None))
+    resultado = await db.execute(stmt)
+    return resultado.scalar_one_or_none()

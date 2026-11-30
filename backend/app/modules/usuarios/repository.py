@@ -66,3 +66,9 @@ async def actualizar_usuario(db: AsyncSession, usuario: Usuario, cambios: dict) 
 async def eliminar_usuario(db: AsyncSession, usuario: Usuario) -> None:
     usuario.deleted_at = datetime.now(timezone.utc)
     await db.commit()
+
+
+async def obtener_usuario_por_id(db: AsyncSession, id_usuario: int) -> Usuario | None:
+    stmt = select(Usuario).where(Usuario.id == id_usuario, Usuario.deleted_at.is_(None))
+    resultado = await db.execute(stmt)
+    return resultado.scalar_one_or_none()
