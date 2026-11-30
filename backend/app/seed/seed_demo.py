@@ -3,7 +3,11 @@ import asyncio
 from app.core.database import AsyncSessionLocal
 from app.core.security import hashear_contrasena
 from app.modules.roles.repository import crear_rol, obtener_rol_por_nombre
-from app.modules.usuarios.repository import crear_usuario, obtener_usuario_por_correo
+from app.modules.usuarios.repository import (
+    actualizar_usuario,
+    crear_usuario,
+    obtener_usuario_por_numero_empleado,
+)
 
 ROLES = [
     ("Administrador", "Acceso total: crea usuarios y productos, consulta auditoria, y tambien puede vender y atender tickets."),
@@ -18,7 +22,7 @@ USUARIOS = [
         "numero_empleado": "EMP-001",
         "nombre": "Admin",
         "apellido": "Demo",
-        "correo": "admin@arretech.test",
+        "correo": "admin@arretech.com",
         "contrasena": "243715",
         "telefono": None,
     },
@@ -27,7 +31,7 @@ USUARIOS = [
         "numero_empleado": "EMP-002",
         "nombre": "Caja",
         "apellido": "Demo",
-        "correo": "ventas@arretech.test",
+        "correo": "ventas@arretech.com",
         "contrasena": "243681",
         "telefono": None,
     },
@@ -36,7 +40,7 @@ USUARIOS = [
         "numero_empleado": "EMP-003",
         "nombre": "Bodega",
         "apellido": "Demo",
-        "correo": "bodega@arretech.test",
+        "correo": "bodega@arretech.com",
         "contrasena": "fercho123",
         "telefono": None,
     },
@@ -45,7 +49,7 @@ USUARIOS = [
         "numero_empleado": "EMP-004",
         "nombre": "Tecnico",
         "apellido": "Demo",
-        "correo": "tecnico@arretech.test",
+        "correo": "tecnico@arretech.com",
         "contrasena": "fercho123",
         "telefono": None,
     },
@@ -66,9 +70,14 @@ async def seed() -> None:
             roles_por_nombre[nombre] = rol
 
         for datos in USUARIOS:
-            existente = await obtener_usuario_por_correo(db, datos["correo"])
+            existente = await obtener_usuario_por_numero_empleado(db, datos["numero_empleado"])
+
             if existente is not None:
-                print(f"Usuario ya existia: {datos['correo']}")
+                if existente.correo != datos["correo"]:
+                    await actualizar_usuario(db, existente, {"correo": datos["correo"]})
+                    print(f"Usuario actualizado: {datos['numero_empleado']} -> {datos['correo']}")
+                else:
+                    print(f"Usuario ya existia: {datos['correo']}")
                 continue
 
             rol = roles_por_nombre[datos["rol"]]
