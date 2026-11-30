@@ -13,6 +13,8 @@ from app.modules.usuarios.models import Usuario  # noqa: F401
 from app.modules.productos.models import Producto  # noqa: F401
 from app.modules.clientes.models import Cliente #noqa: f401
 from app.modules.movimientos.models import MovimientoInventario  # noqa: F401
+from app.modules.tickets.models import TicketServicio  # noqa: F401
+from app.modules.tickets.detalle_models import DetalleTicket  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)
