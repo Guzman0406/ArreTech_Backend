@@ -2,7 +2,7 @@ import enum
 from decimal import Decimal
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Integer, Numeric, Text
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base_model import BaseModelMixin
@@ -25,6 +25,10 @@ class TicketServicio(Base, BaseModelMixin):
     id_cliente: Mapped[int] = mapped_column(Integer, ForeignKey("clientes.id"), nullable=False)
     id_usuario: Mapped[int] = mapped_column(Integer, ForeignKey("usuarios.id"), nullable=False)
     descripcion_problema: Mapped[str] = mapped_column(Text, nullable=False)
+    tipo_equipo: Mapped[str] = mapped_column(String(50), nullable=False)
+    equipo_modelo: Mapped[str] = mapped_column(String(150), nullable=False)
+    numero_serie: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    especificaciones: Mapped[str | None] = mapped_column(Text, nullable=True)
     estado: Mapped[EstadoTicket] = mapped_column(
         Enum(EstadoTicket, name="estado_ticket"),
         nullable=False,

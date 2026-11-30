@@ -1,0 +1,254 @@
+from decimal import Decimal
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import ConflictError, NotFoundError
+from app.modules.clientes.repository import obtener_cliente_por_id, obtener_cliente_por_uuid
+from app.modules.movimientos.models import TipoMovimiento
+from app.modules.movimientos.repository import agregar_movimiento
+from app.modules.productos.repository import obtener_producto_por_id, obtener_producto_por_uuid
+from app.modules.tickets.detalle_models import DetalleTicket
+from app.modules.tickets.models import EstadoTicket, TicketServicio
+from app.modules.tickets.repository import (
+    agregar_detalle,
+    aplicar_cambios_ticket_sin_commit,
+    actualizar_ticket,
+    crear_ticket,
+    listar_detalle_por_ticket,
+    listar_tickets,
+    marcar_detalle_eliminado,
+    obtener_detalle_por_uuid,
+    obtener_ticket_por_uuid,
+)
+from app.modules.tickets.schemas import (
+    DetalleAgregar,
+    DetalleTicketResponse,
+    TicketActualizar,
+    TicketCreate,
+    TicketResponse,
+)
+from app.modules.usuarios.models import Usuario
+from app.modules.usuarios.repository import obtener_usuario_por_id, obtener_usuario_por_uuid
+
+ESTADOS_CERRADOS = (EstadoTicket.cancelado, EstadoTicket.entregado)
+
+async def _detalle_a_respuesta(db: AsyncSession, detalle: DetalleTicket) -> DetalleTicketResponse:
+    producto = await obtener_producto_por_id(db, detalle.id_producto)
+    return DetalleTicketResponse(
+        uuid=str(detalle.uuid),
+        producto_uuid=str(producto.uuid),
+        producto_nombre=producto.nombre,
+        cantidad=detalle.cantidad,
+        precio_unitario=detalle.precio_unitario,
+    )
+
+
+async def _ticket_a_respuesta(db: AsyncSession, ticket: TicketServicio) -> TicketResponse:
+    cliente = await obtener_cliente_por_id(db, ticket.id_cliente)
+    usuario = await obtener_usuario_por_id(db, ticket.id_usuario)
+    detalles = await listar_detalle_por_ticket(db, ticket.id)
+
+    detalle_respuesta = []
+    for detalle in detalles:
+        detalle_respuesta.append(await _detalle_a_respuesta(db, detalle))
+
+    return TicketResponse(
+        uuid=str(ticket.uuid),
+        cliente_uuid=str(cliente.uuid),
+        cliente_nombre=cliente.nombre,
+        tipo_equipo=ticket.tipo_equipo,
+        equipo_modelo=ticket.equipo_modelo,
+        numero_serie=ticket.numero_serie,
+        especificaciones=ticket.especificaciones,
+        usuario_uuid=str(usuario.uuid),
+        usuario_nombre=f"{usuario.nombre} {usuario.apellido}",
+        descripcion_problema=ticket.descripcion_problema,
+        estado=ticket.estado,
+        fecha_entrega=ticket.fecha_entrega,
+        costo_mano_obra=ticket.costo_mano_obra,
+        costo_total=ticket.costo_total,
+        evidencias=ticket.evidencias,
+        detalle=detalle_respuesta,
+    )
+
+
+async def _recalcular_costo_total_sin_commit(db: AsyncSession, ticket: TicketServicio) -> None:
+    detalles = await listar_detalle_por_ticket(db, ticket.id)
+    suma_piezas = sum((d.cantidad * d.precio_unitario for d in detalles), Decimal("0"))
+    aplicar_cambios_ticket_sin_commit(ticket, {"costo_total": suma_piezas + ticket.costo_mano_obra})
+
+
+async def listar(
+    db: AsyncSession,
+    *, 
+    estado: EstadoTicket | None = None,
+    cliente_uuid: str | None = None,
+    usuario_uuid: str | None = None,
+) -> list[TicketResponse]:
+    
+    id_cliente = None
+
+    if cliente_uuid is not None:
+        cliente = await obtener_cliente_por_uuid(db, cliente_uuid)
+        if cliente is None:
+            raise NotFoundError("Cliente no encontrado")
+        id_cliente = cliente.id
+
+    id_usuario = None
+    if usuario_uuid is not None:
+        usuario = await obtener_usuario_por_uuid(db, usuario_uuid)
+        if usuario is None:
+            raise NotFoundError("Usuario no encontrado")
+        id_usuario = usuario.id
+
+    tickets = await listar_tickets(db, estado=estado, id_cliente=id_cliente, id_usuario=id_usuario)
+
+    resultado = []
+    for ticket in tickets:
+        resultado.append(await _ticket_a_respuesta(db, ticket))
+    return resultado
+
+
+async def obtener(db: AsyncSession, ticket_uuid: str) -> TicketResponse:
+    ticket = await obtener_ticket_por_uuid(db, ticket_uuid)
+    if ticket is None:
+        raise NotFoundError("Ticket no encontrado")
+    return await _ticket_a_respuesta(db, ticket)
+
+
+async def crear(db: AsyncSession, usuario_actual: Usuario, datos: TicketCreate) -> TicketResponse:
+    cliente = await obtener_cliente_por_uuid(db, datos.cliente_uuid)
+    if cliente is None:
+        raise NotFoundError("Cliente no encontrado")
+
+    ticket = await crear_ticket(
+        db,
+        id_cliente=cliente.id,
+        id_usuario=usuario_actual.id,
+        tipo_equipo=datos.tipo_equipo,
+        equipo_modelo=datos.equipo_modelo,
+        numero_serie=datos.numero_serie,
+        especificaciones=datos.especificaciones,
+        descripcion_problema=datos.descripcion_problema,
+        fecha_entrega=datos.fecha_entrega,
+    )
+
+    return await _ticket_a_respuesta(db, ticket)
+
+
+async def actualizar(db:AsyncSession, ticket_uuid: str, datos: TicketActualizar) -> TicketResponse:
+    ticket = await obtener_ticket_por_uuid(db, ticket_uuid)
+    if ticket is None:
+        raise NotFoundError("Ticket no encontrado")
+
+    cambios = {}
+
+    if datos.usuario_uuid is not None:
+        nuevo_usuario = await obtener_usuario_por_uuid(db, datos.usuario_uuid)
+        if nuevo_usuario is None:
+            raise NotFoundError("Usuario no encontrado")
+        cambios["id_usuario"] = nuevo_usuario.id
+
+    if datos.estado is not None:
+        cambios["estado"] = datos.estado
+    
+    if datos.descripcion_problema is not None:
+        cambios["descripcion_problema"] = datos.descripcion_problema
+
+    if datos.fecha_entrega is not None:
+        cambios["fecha_entrega"] = datos.fecha_entrega
+
+    if datos.evidencias is not None:
+        cambios["evidencias"] = datos.evidencias
+
+    if datos.costo_mano_obra is not None:
+        detalles = await listar_detalle_por_ticket(db, ticket.id)
+        
+        suma_piezas = sum((d.cantidad * d.precio_unitario for d in detalles), Decimal("0"))
+
+        cambios["costo_mano_obra"] = datos.costo_mano_obra
+
+        cambios["costo_total"] = suma_piezas + datos.costo_mano_obra
+
+    ticket = await actualizar_ticket(db, ticket, cambios)
+
+    return await _ticket_a_respuesta(db, ticket)
+
+
+async def agregar_pieza(
+    db: AsyncSession, ticket_uuid: str, usuario_actual: Usuario, datos: DetalleAgregar
+) -> TicketResponse:
+    ticket = await obtener_ticket_por_uuid(db, ticket_uuid)
+    if ticket is None:
+        raise NotFoundError("Ticket no encontrado")
+
+    if ticket.estado in ESTADOS_CERRADOS:
+        raise ConflictError("No se pueden agregar piezas a un ticket cancelado o entregado")
+
+    producto = await obtener_producto_por_uuid(db, datos.producto_uuid)
+    if producto is None:
+        raise NotFoundError("Producto no encontrado")
+
+    if producto.stock_actual < datos.cantidad:
+        raise ConflictError("No hay stock suficiente para agregar esta pieza")
+
+    producto.stock_actual -= datos.cantidad
+
+    agregar_detalle(
+        db,
+        id_ticket=ticket.id,
+        id_producto=producto.id,
+        cantidad=datos.cantidad,
+        precio_unitario=producto.precio,
+    )
+    agregar_movimiento(
+        db,
+        id_producto=producto.id,
+        id_usuario=usuario_actual.id,
+        tipo_movimiento=TipoMovimiento.salida,
+        cantidad=datos.cantidad,
+        referencia=f"Pieza agregada al ticket {ticket.uuid}",
+    )
+
+    await _recalcular_costo_total_sin_commit(db, ticket)
+
+    await db.commit()
+    await db.refresh(ticket)
+
+    return await _ticket_a_respuesta(db, ticket)
+
+
+async def quitar_pieza(
+    db: AsyncSession, ticket_uuid: str, usuario_actual: Usuario, detalle_uuid: str
+) -> TicketResponse:
+    ticket = await obtener_ticket_por_uuid(db, ticket_uuid)
+    if ticket is None:
+        raise NotFoundError("Ticket no encontrado")
+
+    if ticket.estado in ESTADOS_CERRADOS:
+        raise ConflictError("No se pueden quitar piezas de un ticket cancelado o entregado")
+
+    detalle = await obtener_detalle_por_uuid(db, detalle_uuid)
+    if detalle is None or detalle.id_ticket != ticket.id:
+        raise NotFoundError("Detalle no encontrado en este ticket")
+
+    producto = await obtener_producto_por_id(db, detalle.id_producto)
+    producto.stock_actual += detalle.cantidad
+
+    agregar_movimiento(
+        db,
+        id_producto=producto.id,
+        id_usuario=usuario_actual.id,
+        tipo_movimiento=TipoMovimiento.entrada,
+        cantidad=detalle.cantidad,
+        referencia=f"Pieza quitada del ticket {ticket.uuid}",
+    )
+
+    marcar_detalle_eliminado(detalle)
+
+    await _recalcular_costo_total_sin_commit(db, ticket)
+
+    await db.commit()
+    await db.refresh(ticket)
+
+    return await _ticket_a_respuesta(db, ticket)

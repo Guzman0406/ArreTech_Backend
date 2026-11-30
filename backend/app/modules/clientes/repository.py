@@ -9,6 +9,12 @@ async def obtener_cliente_por_uuid(db: AsyncSession, cliente_uuid: str) -> Clien
     return resultado.scalar_one_or_none()
 
 
+async def obtener_cliente_por_id(db: AsyncSession, id_cliente: int) -> Cliente | None:
+    stmt = select(Cliente).where(Cliente.id == id_cliente, Cliente.deleted_at.is_(None))
+    resultado = await db.execute(stmt)
+    return resultado.scalar_one_or_none()
+    
+
 async def obtener_cliente_por_telefono(db: AsyncSession, telefono: str) -> Cliente | None:
     stmt = select(Cliente).where(Cliente.telefono == telefono, Cliente.deleted_at.is_(None))
     resultado = await db.execute(stmt)
