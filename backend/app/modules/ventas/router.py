@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,10 +28,10 @@ async def listar_ventas_endpoint(
 
 @router.get("/{venta_uuid}")
 async def obtener_venta_endpoint(
-    venta_uuid: str,
+    venta_uuid: UUID,
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await obtener(db, venta_uuid)
+    resultado = await obtener(db, str(venta_uuid))
     return success_response(data=resultado.model_dump())
 
 

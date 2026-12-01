@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,29 +36,29 @@ async def crear_usuario_endpoint(
 
 @router.get("/{usuario_uuid}", dependencies=[Depends(requiere_rol("Administrador"))])
 async def obtener_usuario_endpoint(
-    usuario_uuid: str,
+    usuario_uuid: UUID,
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await obtener(db, usuario_uuid)
+    resultado = await obtener(db, str(usuario_uuid))
     return success_response(data=resultado.model_dump())
 
 
 @router.patch("/{usuario_uuid}", dependencies=[Depends(requiere_rol("Administrador"))])
 async def actualizar_usuario_endpoint(
-    usuario_uuid: str,
+    usuario_uuid: UUID,
     datos: UsuarioUpdate,
     usuario_actual=Depends(requiere_rol("Administrador")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await actualizar(db, usuario_actual.usuario, usuario_uuid, datos)
+    resultado = await actualizar(db, usuario_actual.usuario, str(usuario_uuid), datos)
     return success_response(data=resultado.model_dump())
 
 
 @router.delete("/{usuario_uuid}", dependencies=[Depends(requiere_rol("Administrador"))])
 async def eliminar_usuario_endpoint(
-    usuario_uuid: str,
+    usuario_uuid: UUID,
     usuario_actual=Depends(requiere_rol("Administrador")),
     db: AsyncSession = Depends(get_db),
 ):
-    await eliminar(db, usuario_actual.usuario, usuario_uuid)
+    await eliminar(db, usuario_actual.usuario, str(usuario_uuid))
     return success_response(message="Usuario dado de baja correctamente")

@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,10 +20,10 @@ async def listar_clientes_endpoint(db: AsyncSession = Depends(get_db)):
 
 @router.get("/{cliente_uuid}", dependencies=[Depends(requiere_rol("Administrador", "Ventas/Caja", "Técnicos"))])
 async def obtener_cliente_endpoint(
-    cliente_uuid: str,
+    cliente_uuid: UUID,
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await obtener(db, cliente_uuid)
+    resultado = await obtener(db, str(cliente_uuid))
     return success_response(data=resultado.model_dump())
 
 
@@ -36,9 +38,9 @@ async def crear_cliente_endpoint(
 
 @router.patch("/{cliente_uuid}", dependencies=[Depends(requiere_rol("Administrador", "Ventas/Caja"))])
 async def actualizar_cliente_endpoint(
-    cliente_uuid: str,
+    cliente_uuid: UUID,
     datos: ClienteUpdate,
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await actualizar(db, cliente_uuid, datos)
+    resultado = await actualizar(db, str(cliente_uuid), datos)
     return success_response(data=resultado.model_dump())

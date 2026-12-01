@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,10 +20,10 @@ async def listar_productos_endpoint(db: AsyncSession = Depends(get_db)):
 
 @router.get("/{producto_uuid}", dependencies=[Depends(obtener_usuario_actual)])
 async def obtener_producto_endpoint(
-    producto_uuid: str,
+    producto_uuid: UUID,
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await obtener(db, producto_uuid)
+    resultado = await obtener(db, str(producto_uuid))
     return success_response(data=resultado.model_dump())
 
 
@@ -37,10 +39,10 @@ async def crear_producto_endpoint(
 
 @router.patch("/{producto_uuid}")
 async def actualizar_producto_endpoint(
-    producto_uuid: str,
+    producto_uuid: UUID,
     datos: ProductoUpdate,
     usuario_actual=Depends(requiere_rol("Administrador")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await actualizar(db, usuario_actual.usuario, producto_uuid, datos)
+    resultado = await actualizar(db, usuario_actual.usuario, str(producto_uuid), datos)
     return success_response(data=resultado.model_dump())
