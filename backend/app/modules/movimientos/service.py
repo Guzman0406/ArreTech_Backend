@@ -7,6 +7,7 @@ from app.modules.movimientos.schemas import MovimientoCreate, MovimientoResponse
 from app.modules.productos.repository import obtener_producto_por_id, obtener_producto_por_uuid
 from app.modules.usuarios.models import Usuario
 from app.modules.usuarios.repository import obtener_usuario_por_id
+from app.modules.bitacora.repository import registrar_bitacora_sin_commit
 
 
 def _a_respuesta(movimiento, producto, usuario_uuid: str) -> MovimientoResponse:
@@ -63,6 +64,17 @@ async def registrar(db: AsyncSession, usuario_actual: Usuario, datos: Movimiento
         tipo_movimiento=datos.tipo_movimiento,
         cantidad=datos.cantidad,
         referencia=datos.referencia,
+    )
+
+    await db.flush()
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="registrar",
+        entidad="movimiento",
+        entidad_uuid=str(movimiento.uuid),
+        detalle=f"{datos.tipo_movimiento.value} de {datos.cantidad} unidad(es) de {producto.nombre}",
     )
 
     await db.commit()

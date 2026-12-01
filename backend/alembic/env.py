@@ -17,6 +17,7 @@ from app.modules.tickets.models import TicketServicio  # noqa: F401
 from app.modules.tickets.detalle_models import DetalleTicket  # noqa: F401
 from app.modules.ventas.models import Venta  # noqa: F401
 from app.modules.ventas.detalle_models import DetalleVenta  # noqa: F401
+from app.modules.bitacora.models import Bitacora  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

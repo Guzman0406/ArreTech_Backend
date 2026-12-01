@@ -50,7 +50,7 @@ async def actualizar_ticket_endpoint(
     usuario_actual=Depends(requiere_rol("Administrador", "Ventas/Caja", "Técnicos")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await actualizar(db, ticket_uuid, datos)
+    resultado = await actualizar(db, usuario_actual.usuario, ticket_uuid, datos)    
     return success_response(data=resultado.model_dump())
 
 

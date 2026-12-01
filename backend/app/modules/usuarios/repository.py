@@ -29,7 +29,7 @@ async def listar_usuarios(db: AsyncSession) -> list[Usuario]:
     return list(resultado.scalars().all())
 
 
-async def crear_usuario(
+def crear_usuario(
     db: AsyncSession,
     *,
     id_rol: int,
@@ -50,22 +50,17 @@ async def crear_usuario(
         telefono=telefono,
     )
     db.add(usuario)
-    await db.commit()
-    await db.refresh(usuario)
     return usuario
 
 
-async def actualizar_usuario(db: AsyncSession, usuario: Usuario, cambios: dict) -> Usuario:
+def actualizar_usuario(db: AsyncSession, usuario: Usuario, cambios: dict) -> Usuario:
     for campo, valor in cambios.items():
         setattr(usuario, campo, valor)
-    await db.commit()
-    await db.refresh(usuario)
     return usuario
-    
 
-async def eliminar_usuario(db: AsyncSession, usuario: Usuario) -> None:
+
+def eliminar_usuario(usuario: Usuario) -> None:
     usuario.deleted_at = datetime.now(timezone.utc)
-    await db.commit()
 
 
 async def obtener_usuario_por_id(db: AsyncSession, id_usuario: int) -> Usuario | None:

@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError
+from app.modules.bitacora.repository import registrar_bitacora_sin_commit
 from app.modules.productos.repository import (
     actualizar_producto,
     crear_producto,
@@ -9,9 +10,10 @@ from app.modules.productos.repository import (
     obtener_producto_por_uuid,
 )
 from app.modules.productos.schemas import ProductoCreate, ProductoResponse, ProductoUpdate
+from app.modules.usuarios.models import Usuario
 
 
-def _a_respuesta(producto)->ProductoResponse:
+def _a_respuesta(producto) -> ProductoResponse:
     return ProductoResponse(
         uuid=str(producto.uuid),
         nombre=producto.nombre,
@@ -36,11 +38,11 @@ async def obtener(db: AsyncSession, producto_uuid: str) -> ProductoResponse:
     return _a_respuesta(producto)
 
 
-async def crear(db: AsyncSession, datos: ProductoCreate) -> ProductoResponse:
+async def crear(db: AsyncSession, usuario_actual: Usuario, datos: ProductoCreate) -> ProductoResponse:
     if await obtener_producto_por_nombre(db, datos.nombre) is not None:
         raise ConflictError("Ya existe un producto con ese nombre")
 
-    producto = await crear_producto(
+    producto = crear_producto(
         db,
         nombre=datos.nombre,
         descripcion=datos.descripcion,
@@ -50,10 +52,26 @@ async def crear(db: AsyncSession, datos: ProductoCreate) -> ProductoResponse:
         stock_minimo=datos.stock_minimo,
     )
 
+    await db.flush()
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="crear",
+        entidad="producto",
+        entidad_uuid=str(producto.uuid),
+        detalle=f"Producto creado: {producto.nombre} (precio {producto.precio}, stock {producto.stock_actual})",
+    )
+
+    await db.commit()
+    await db.refresh(producto)
+
     return _a_respuesta(producto)
 
 
-async def actualizar(db: AsyncSession, producto_uuid: str, datos: ProductoUpdate) -> ProductoResponse:
+async def actualizar(
+    db: AsyncSession, usuario_actual: Usuario, producto_uuid: str, datos: ProductoUpdate
+) -> ProductoResponse:
     producto = await obtener_producto_por_uuid(db, producto_uuid)
     if producto is None:
         raise NotFoundError("Producto no encontrado")
@@ -75,6 +93,18 @@ async def actualizar(db: AsyncSession, producto_uuid: str, datos: ProductoUpdate
     if datos.stock_minimo is not None:
         cambios["stock_minimo"] = datos.stock_minimo
 
-    producto = await actualizar_producto(db, producto, cambios)
+    producto = actualizar_producto(db, producto, cambios)
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="actualizar",
+        entidad="producto",
+        entidad_uuid=str(producto.uuid),
+        detalle=f"Campos actualizados: {', '.join(cambios.keys())}",
+    )
+
+    await db.commit()
+    await db.refresh(producto)
 
     return _a_respuesta(producto)

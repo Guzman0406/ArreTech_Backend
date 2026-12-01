@@ -3,6 +3,7 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError
+from app.modules.bitacora.repository import registrar_bitacora_sin_commit
 from app.modules.clientes.repository import obtener_cliente_por_id, obtener_cliente_por_uuid
 from app.modules.movimientos.models import TipoMovimiento
 from app.modules.movimientos.repository import agregar_movimiento
@@ -80,12 +81,11 @@ async def _recalcular_costo_total_sin_commit(db: AsyncSession, ticket: TicketSer
 
 async def listar(
     db: AsyncSession,
-    *, 
+    *,
     estado: EstadoTicket | None = None,
     cliente_uuid: str | None = None,
     usuario_uuid: str | None = None,
 ) -> list[TicketResponse]:
-    
     id_cliente = None
 
     if cliente_uuid is not None:
@@ -121,7 +121,7 @@ async def crear(db: AsyncSession, usuario_actual: Usuario, datos: TicketCreate) 
     if cliente is None:
         raise NotFoundError("Cliente no encontrado")
 
-    ticket = await crear_ticket(
+    ticket = crear_ticket(
         db,
         id_cliente=cliente.id,
         id_usuario=usuario_actual.id,
@@ -133,10 +133,26 @@ async def crear(db: AsyncSession, usuario_actual: Usuario, datos: TicketCreate) 
         fecha_entrega=datos.fecha_entrega,
     )
 
+    await db.flush()
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="crear",
+        entidad="ticket",
+        entidad_uuid=str(ticket.uuid),
+        detalle=f"Ticket abierto para {cliente.nombre}: {datos.tipo_equipo} {datos.equipo_modelo}",
+    )
+
+    await db.commit()
+    await db.refresh(ticket)
+
     return await _ticket_a_respuesta(db, ticket)
 
 
-async def actualizar(db:AsyncSession, ticket_uuid: str, datos: TicketActualizar) -> TicketResponse:
+async def actualizar(
+    db: AsyncSession, usuario_actual: Usuario, ticket_uuid: str, datos: TicketActualizar
+) -> TicketResponse:
     ticket = await obtener_ticket_por_uuid(db, ticket_uuid)
     if ticket is None:
         raise NotFoundError("Ticket no encontrado")
@@ -151,7 +167,7 @@ async def actualizar(db:AsyncSession, ticket_uuid: str, datos: TicketActualizar)
 
     if datos.estado is not None:
         cambios["estado"] = datos.estado
-    
+
     if datos.descripcion_problema is not None:
         cambios["descripcion_problema"] = datos.descripcion_problema
 
@@ -163,14 +179,23 @@ async def actualizar(db:AsyncSession, ticket_uuid: str, datos: TicketActualizar)
 
     if datos.costo_mano_obra is not None:
         detalles = await listar_detalle_por_ticket(db, ticket.id)
-        
         suma_piezas = sum((d.cantidad * d.precio_unitario for d in detalles), Decimal("0"))
-
         cambios["costo_mano_obra"] = datos.costo_mano_obra
-
         cambios["costo_total"] = suma_piezas + datos.costo_mano_obra
 
-    ticket = await actualizar_ticket(db, ticket, cambios)
+    ticket = actualizar_ticket(db, ticket, cambios)
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="actualizar",
+        entidad="ticket",
+        entidad_uuid=str(ticket.uuid),
+        detalle=f"Campos actualizados: {', '.join(cambios.keys())}",
+    )
+
+    await db.commit()
+    await db.refresh(ticket)
 
     return await _ticket_a_respuesta(db, ticket)
 
@@ -194,7 +219,7 @@ async def agregar_pieza(
 
     producto.stock_actual -= datos.cantidad
 
-    agregar_detalle(
+    detalle = agregar_detalle(
         db,
         id_ticket=ticket.id,
         id_producto=producto.id,
@@ -211,6 +236,15 @@ async def agregar_pieza(
     )
 
     await _recalcular_costo_total_sin_commit(db, ticket)
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="agregar_pieza",
+        entidad="ticket",
+        entidad_uuid=str(ticket.uuid),
+        detalle=f"{datos.cantidad} unidad(es) de {producto.nombre}",
+    )
 
     await db.commit()
     await db.refresh(ticket)
@@ -247,6 +281,15 @@ async def quitar_pieza(
     marcar_detalle_eliminado(detalle)
 
     await _recalcular_costo_total_sin_commit(db, ticket)
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="quitar_pieza",
+        entidad="ticket",
+        entidad_uuid=str(ticket.uuid),
+        detalle=f"{detalle.cantidad} unidad(es) de producto id {producto.id}",
+    )
 
     await db.commit()
     await db.refresh(ticket)

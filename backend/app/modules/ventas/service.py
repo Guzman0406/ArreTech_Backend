@@ -20,6 +20,7 @@ from app.modules.ventas.repository import (
     obtener_venta_por_uuid,
 )
 from app.modules.ventas.schemas import DetalleVentaResponse, VentaCreate, VentaResponse
+from app.modules.bitacora.repository import registrar_bitacora_sin_commit
 
 
 async def _detalle_a_respuesta(db: AsyncSession, detalle: DetalleVenta) -> DetalleVentaResponse:
@@ -85,7 +86,7 @@ async def listar(
     resultado = []
     for venta in ventas:
         resultado.append(await _venta_a_respuesta(db, venta))
-        
+
     return resultado
 
 
@@ -144,6 +145,15 @@ async def crear(db: AsyncSession, usuario_actual: Usuario, datos: VentaCreate) -
         total += producto.precio * item.cantidad
 
     aplicar_cambios_venta_sin_commit(venta, {"total": total})
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="crear",
+        entidad="venta",
+        entidad_uuid=str(venta.uuid),
+        detalle=f"Venta por un total de {total}",
+    )
 
     await db.commit()
     await db.refresh(venta)

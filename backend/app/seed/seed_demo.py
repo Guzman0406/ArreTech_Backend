@@ -74,7 +74,8 @@ async def seed() -> None:
 
             if existente is not None:
                 if existente.correo != datos["correo"]:
-                    await actualizar_usuario(db, existente, {"correo": datos["correo"]})
+                    actualizar_usuario(db, existente, {"correo": datos["correo"]})
+                    await db.commit()
                     print(f"Usuario actualizado: {datos['numero_empleado']} -> {datos['correo']}")
                 else:
                     print(f"Usuario ya existia: {datos['correo']}")
@@ -83,7 +84,7 @@ async def seed() -> None:
             rol = roles_por_nombre[datos["rol"]]
             contrasena_hash = hashear_contrasena(datos["contrasena"])
 
-            await crear_usuario(
+            crear_usuario(
                 db,
                 id_rol=rol.id,
                 numero_empleado=datos["numero_empleado"],
@@ -93,6 +94,7 @@ async def seed() -> None:
                 contrasena_hash=contrasena_hash,
                 telefono=datos["telefono"],
             )
+            await db.commit()
             print(f"Usuario creado: {datos['correo']} ({datos['rol']})")
 
 

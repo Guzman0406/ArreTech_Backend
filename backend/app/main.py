@@ -10,6 +10,7 @@ from app.modules.movimientos.router import router as movimientos_router
 from app.modules.tickets.router import router as tickets_router
 from app.modules.ventas.router import router as ventas_router
 from app.modules.catalogo.router import router as catalogo_router
+from app.modules.bitacora.router import router as bitacora_router
 
 app = FastAPI(
     title="ArreTech API",
@@ -27,6 +28,7 @@ app.include_router(movimientos_router)
 app.include_router(tickets_router)
 app.include_router(ventas_router)
 app.include_router(catalogo_router)
+app.include_router(bitacora_router)
 
 @app.get("/health", tags=["Health"])
 async def health_check():

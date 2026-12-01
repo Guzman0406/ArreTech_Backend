@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.tickets.detalle_models import DetalleTicket
 from app.modules.tickets.models import EstadoTicket, TicketServicio
 
+
 async def obtener_ticket_por_uuid(db: AsyncSession, ticket_uuid: str) -> TicketServicio | None:
     stmt = select(TicketServicio).where(TicketServicio.uuid == ticket_uuid, TicketServicio.deleted_at.is_(None))
     resultado = await db.execute(stmt)
@@ -15,7 +16,7 @@ async def obtener_ticket_por_uuid(db: AsyncSession, ticket_uuid: str) -> TicketS
 
 async def listar_tickets(
     db: AsyncSession,
-    *, 
+    *,
     estado: EstadoTicket | None = None,
     id_cliente: int | None = None,
     id_usuario: int | None = None,
@@ -38,7 +39,7 @@ async def listar_tickets(
     return list(resultado.scalars().all())
 
 
-async def crear_ticket(
+def crear_ticket(
     db: AsyncSession,
     *,
     id_cliente: int,
@@ -61,22 +62,17 @@ async def crear_ticket(
         fecha_entrega=fecha_entrega,
     )
     db.add(ticket)
-    await db.commit()
-    await db.refresh(ticket)
     return ticket
 
 
-async def actualizar_ticket(db: AsyncSession, ticket: TicketServicio, cambios: dict) -> TicketServicio:
+def actualizar_ticket(db: AsyncSession, ticket: TicketServicio, cambios: dict) -> TicketServicio:
     for campo, valor in cambios.items():
         setattr(ticket, campo, valor)
-    
-    await db.commit()
-    await db.refresh()
     return ticket
 
 
-async def aplicar_cambios_ticket_sin_commit(db: AsyncSession, ticket: TicketServicio, cambios: dict) -> None:
-    for campo, valor in cambio.items():
+def aplicar_cambios_ticket_sin_commit(ticket: TicketServicio, cambios: dict) -> None:
+    for campo, valor in cambios.items():
         setattr(ticket, campo, valor)
 
 
@@ -95,7 +91,7 @@ async def obtener_detalle_por_uuid(db: AsyncSession, detalle_uuid: str) -> Detal
     return resultado.scalar_one_or_none()
 
 
-async def agregar_detalle(
+def agregar_detalle(
     db: AsyncSession,
     *,
     id_ticket: int,
@@ -107,9 +103,8 @@ async def agregar_detalle(
         id_ticket=id_ticket,
         id_producto=id_producto,
         cantidad=cantidad,
-        precio_unitario=precio_unitario
+        precio_unitario=precio_unitario,
     )
-
     db.add(detalle)
     return detalle
 

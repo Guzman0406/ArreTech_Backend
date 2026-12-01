@@ -23,9 +23,10 @@ async def listar_usuarios_endpoint(db: AsyncSession = Depends(get_db)):
 @router.post("")
 async def crear_usuario_endpoint(
     datos: UsuarioCreate,
+    usuario_actual=Depends(requiere_rol("Administrador")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await crear(db, datos)
+    resultado = await crear(db, usuario_actual.usuario, datos)
     return success_response(data=resultado.model_dump())
 
 
@@ -42,16 +43,18 @@ async def obtener_usuario_endpoint(
 async def actualizar_usuario_endpoint(
     usuario_uuid: str,
     datos: UsuarioUpdate,
+    usuario_actual=Depends(requiere_rol("Administrador")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await actualizar(db, usuario_uuid, datos)
+    resultado = await actualizar(db, usuario_actual.usuario, usuario_uuid, datos)
     return success_response(data=resultado.model_dump())
 
 
 @router.delete("/{usuario_uuid}")
 async def eliminar_usuario_endpoint(
     usuario_uuid: str,
+    usuario_actual=Depends(requiere_rol("Administrador")),
     db: AsyncSession = Depends(get_db),
 ):
-    await eliminar(db, usuario_uuid)
+    await eliminar(db, usuario_actual.usuario, usuario_uuid)
     return success_response(message="Usuario dado de baja correctamente")

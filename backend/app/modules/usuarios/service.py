@@ -2,7 +2,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.security import hashear_contrasena
+from app.modules.bitacora.repository import registrar_bitacora_sin_commit
 from app.modules.roles.repository import obtener_rol_por_id, obtener_rol_por_uuid
+from app.modules.usuarios.models import Usuario
 from app.modules.usuarios.repository import (
     actualizar_usuario,
     crear_usuario,
@@ -46,7 +48,7 @@ async def obtener(db: AsyncSession, usuario_uuid: str) -> UsuarioResponse:
     return _a_respuesta(usuario, rol.nombre)
 
 
-async def crear(db: AsyncSession, datos: UsuarioCreate) -> UsuarioResponse:
+async def crear(db: AsyncSession, usuario_actual: Usuario, datos: UsuarioCreate) -> UsuarioResponse:
     rol = await obtener_rol_por_uuid(db, datos.rol_uuid)
     if rol is None:
         raise NotFoundError("El rol indicado no existe")
@@ -60,7 +62,7 @@ async def crear(db: AsyncSession, datos: UsuarioCreate) -> UsuarioResponse:
 
     contrasena_hash = hashear_contrasena(datos.contrasena)
 
-    usuario = await crear_usuario(
+    usuario = crear_usuario(
         db,
         id_rol=rol.id,
         numero_empleado=datos.numero_empleado,
@@ -71,10 +73,26 @@ async def crear(db: AsyncSession, datos: UsuarioCreate) -> UsuarioResponse:
         telefono=datos.telefono,
     )
 
+    await db.flush()
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="crear",
+        entidad="usuario",
+        entidad_uuid=str(usuario.uuid),
+        detalle=f"Usuario creado: {usuario.correo}",
+    )
+
+    await db.commit()
+    await db.refresh(usuario)
+
     return _a_respuesta(usuario, rol.nombre)
 
 
-async def actualizar(db: AsyncSession, usuario_uuid: str, datos: UsuarioUpdate) -> UsuarioResponse:
+async def actualizar(
+    db: AsyncSession, usuario_actual: Usuario, usuario_uuid: str, datos: UsuarioUpdate
+) -> UsuarioResponse:
     usuario = await obtener_usuario_por_uuid(db, usuario_uuid)
     if usuario is None:
         raise NotFoundError("Usuario no encontrado")
@@ -102,15 +120,38 @@ async def actualizar(db: AsyncSession, usuario_uuid: str, datos: UsuarioUpdate) 
     if datos.estado is not None:
         cambios["estado"] = datos.estado
 
-    usuario = await actualizar_usuario(db, usuario, cambios)
+    usuario = actualizar_usuario(db, usuario, cambios)
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="actualizar",
+        entidad="usuario",
+        entidad_uuid=str(usuario.uuid),
+        detalle=f"Campos actualizados: {', '.join(cambios.keys())}",
+    )
+
+    await db.commit()
+    await db.refresh(usuario)
 
     rol = await obtener_rol_por_id(db, usuario.id_rol)
     return _a_respuesta(usuario, rol.nombre)
 
 
-async def eliminar(db: AsyncSession, usuario_uuid: str) -> None:
+async def eliminar(db: AsyncSession, usuario_actual: Usuario, usuario_uuid: str) -> None:
     usuario = await obtener_usuario_por_uuid(db, usuario_uuid)
     if usuario is None:
         raise NotFoundError("Usuario no encontrado")
 
-    await eliminar_usuario(db, usuario)
+    eliminar_usuario(usuario)
+
+    registrar_bitacora_sin_commit(
+        db,
+        id_usuario=usuario_actual.id,
+        accion="eliminar",
+        entidad="usuario",
+        entidad_uuid=str(usuario.uuid),
+        detalle=f"Usuario dado de baja: {usuario.correo}",
+    )
+
+    await db.commit()

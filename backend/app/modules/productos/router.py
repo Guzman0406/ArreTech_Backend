@@ -25,20 +25,22 @@ async def obtener_producto_endpoint(
     return success_response(data=resultado.model_dump())
 
 
-@router.post("", dependencies=[Depends(requiere_rol("Administrador"))])
+@router.post("")
 async def crear_producto_endpoint(
     datos: ProductoCreate,
+    usuario_actual=Depends(requiere_rol("Administrador")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await crear(db, datos)
+    resultado = await crear(db, usuario_actual.usuario, datos)
     return success_response(data=resultado.model_dump())
 
 
-@router.patch("/{producto_uuid}", dependencies=[Depends(requiere_rol("Administrador"))])
+@router.patch("/{producto_uuid}")
 async def actualizar_producto_endpoint(
     producto_uuid: str,
     datos: ProductoUpdate,
+    usuario_actual=Depends(requiere_rol("Administrador")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await actualizar(db, producto_uuid, datos)
+    resultado = await actualizar(db, usuario_actual.usuario, producto_uuid, datos)
     return success_response(data=resultado.model_dump())
