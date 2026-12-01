@@ -13,7 +13,7 @@ async def _crear_usuario_prueba(db):
     if rol is None:
         rol = await crear_rol(db, "Ventas/Caja", "rol de prueba")
 
-    return await crear_usuario(
+    actor = crear_usuario(
         db,
         id_rol=rol.id,
         numero_empleado=None,
@@ -23,13 +23,16 @@ async def _crear_usuario_prueba(db):
         contrasena_hash="x",
         telefono=None,
     )
+    await db.commit()
+    await db.refresh(actor)
+    return actor
 
 
 async def test_catalogo_junta_tickets_y_ventas(db):
     usuario = await _crear_usuario_prueba(db)
     cliente = await crear_cliente(db, nombre="Cliente Catalogo", telefono="5550001111", correo=None)
 
-    ticket = await crear_ticket(
+    ticket = crear_ticket(
         db,
         id_cliente=cliente.id,
         id_usuario=usuario.id,
@@ -40,8 +43,10 @@ async def test_catalogo_junta_tickets_y_ventas(db):
         descripcion_problema="No enciende",
         fecha_entrega=None,
     )
+    await db.commit()
+    await db.refresh(ticket)
 
-    producto = await crear_producto(
+    producto = crear_producto(
         db,
         nombre="TEST Cable HDMI",
         descripcion=None,
@@ -50,6 +55,8 @@ async def test_catalogo_junta_tickets_y_ventas(db):
         stock_actual=10,
         stock_minimo=1,
     )
+    await db.commit()
+    await db.refresh(producto)
 
     datos_venta = VentaCreate(cliente_uuid=None, items=[ItemVenta(producto_uuid=str(producto.uuid), cantidad=1)])
     await crear_venta(db, usuario, datos_venta)

@@ -1,6 +1,7 @@
 import pytest
 
 from app.core.exceptions import ConflictError
+from app.modules.bitacora.repository import listar_bitacora
 from app.modules.productos.repository import crear_producto, obtener_producto_por_id
 from app.modules.roles.repository import crear_rol, obtener_rol_por_nombre
 from app.modules.usuarios.repository import crear_usuario
@@ -13,7 +14,7 @@ async def _crear_usuario_prueba(db):
     if rol is None:
         rol = await crear_rol(db, "Ventas/Caja", "rol de prueba")
 
-    return await crear_usuario(
+    actor = crear_usuario(
         db,
         id_rol=rol.id,
         numero_empleado=None,
@@ -23,11 +24,21 @@ async def _crear_usuario_prueba(db):
         contrasena_hash="x",
         telefono=None,
     )
+    await db.commit()
+    await db.refresh(actor)
+    return actor
+
+
+async def _crear_producto_prueba(db, **kwargs):
+    producto = crear_producto(db, **kwargs)
+    await db.commit()
+    await db.refresh(producto)
+    return producto
 
 
 async def test_crear_venta_descuenta_stock_y_calcula_total(db):
     usuario = await _crear_usuario_prueba(db)
-    producto = await crear_producto(
+    producto = await _crear_producto_prueba(
         db,
         nombre="TEST Mouse",
         descripcion=None,
@@ -51,7 +62,7 @@ async def test_crear_venta_descuenta_stock_y_calcula_total(db):
 
 async def test_crear_venta_sin_stock_suficiente_no_descuenta_nada(db):
     usuario = await _crear_usuario_prueba(db)
-    producto = await crear_producto(
+    producto = await _crear_producto_prueba(
         db,
         nombre="TEST Teclado",
         descripcion=None,
@@ -68,3 +79,22 @@ async def test_crear_venta_sin_stock_suficiente_no_descuenta_nada(db):
 
     producto_actualizado = await obtener_producto_por_id(db, producto.id)
     assert producto_actualizado.stock_actual == 1
+
+
+async def test_crear_venta_registra_bitacora(db):
+    usuario = await _crear_usuario_prueba(db)
+    producto = await _crear_producto_prueba(
+        db,
+        nombre="TEST Audifonos",
+        descripcion=None,
+        categoria=None,
+        precio=200,
+        stock_actual=5,
+        stock_minimo=1,
+    )
+
+    datos = VentaCreate(cliente_uuid=None, items=[ItemVenta(producto_uuid=str(producto.uuid), cantidad=1)])
+    resultado = await crear_venta(db, usuario, datos)
+
+    entradas = await listar_bitacora(db, entidad="venta")
+    assert any(e.entidad_uuid == resultado.uuid and e.accion == "crear" for e in entradas)
