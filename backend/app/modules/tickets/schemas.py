@@ -18,7 +18,7 @@ class TicketCreate(BaseModel):
 
 class TicketActualizar(BaseModel):
     estado: EstadoTicket | None = None
-    usuario_uuid: str | None = None
+    tecnico_uuid: str | None = None
     descripcion_problema: str | None = None
     fecha_entrega: datetime | None = None
     costo_mano_obra: Decimal | None = None
@@ -42,8 +42,10 @@ class TicketResponse(BaseModel):
     equipo_modelo: str
     numero_serie: str | None
     especificaciones: str | None
-    usuario_uuid: str
-    usuario_nombre: str
+    usuario_apertura_uuid: str
+    usuario_apertura_nombre: str
+    tecnico_uuid: str | None
+    tecnico_nombre: str | None
     descripcion_problema: str
     estado: EstadoTicket
     fecha_entrega: datetime | None

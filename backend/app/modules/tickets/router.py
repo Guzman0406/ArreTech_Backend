@@ -15,11 +15,11 @@ router = APIRouter(prefix="/api/v1/tickets", tags=["Tickets"])
 async def listar_tickets_endpoint(
     estado: EstadoTicket | None = None,
     cliente_uuid: str | None = None,
-    usuario_uuid: str | None = None,
+    tecnico_uuid: str | None = None,
     usuario_actual=Depends(requiere_rol("Administrador", "Ventas/Caja", "Técnicos")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await listar(db, estado=estado, cliente_uuid=cliente_uuid, usuario_uuid=usuario_uuid)
+    resultado = await listar(db, estado=estado, cliente_uuid=cliente_uuid, tecnico_uuid=tecnico_uuid)
     return success_response(data=[t.model_dump() for t in resultado])
 
 
@@ -50,7 +50,7 @@ async def actualizar_ticket_endpoint(
     usuario_actual=Depends(requiere_rol("Administrador", "Ventas/Caja", "Técnicos")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await actualizar(db, usuario_actual.usuario, ticket_uuid, datos)    
+    resultado = await actualizar(db, usuario_actual.usuario, usuario_actual.rol, ticket_uuid, datos)
     return success_response(data=resultado.model_dump())
 
 
@@ -61,7 +61,7 @@ async def agregar_pieza_endpoint(
     usuario_actual=Depends(requiere_rol("Administrador", "Técnicos")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await agregar_pieza(db, ticket_uuid, usuario_actual.usuario, datos)
+    resultado = await agregar_pieza(db, ticket_uuid, usuario_actual.usuario, usuario_actual.rol, datos)
     return success_response(data=resultado.model_dump())
 
 
@@ -72,5 +72,5 @@ async def quitar_pieza_endpoint(
     usuario_actual=Depends(requiere_rol("Administrador", "Técnicos")),
     db: AsyncSession = Depends(get_db),
 ):
-    resultado = await quitar_pieza(db, ticket_uuid, usuario_actual.usuario, detalle_uuid)
+    resultado = await quitar_pieza(db, ticket_uuid, usuario_actual.usuario, usuario_actual.rol, detalle_uuid)
     return success_response(data=resultado.model_dump())

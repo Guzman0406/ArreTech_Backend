@@ -15,8 +15,8 @@ async def listar_catalogo(db: AsyncSession) -> list[ItemCatalogoResponse]:
 
     for ticket in tickets:
         cliente = await obtener_cliente_por_id(db, ticket.id_cliente)
-        usuario = await obtener_usuario_por_id(db, ticket.id_usuario)
-
+        usuario = await obtener_usuario_por_id(db, ticket.id_usuario_apertura)
+        
         resultado.append(
             ItemCatalogoResponse(
                 tipo="ticket",

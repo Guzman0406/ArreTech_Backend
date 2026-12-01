@@ -23,7 +23,8 @@ class TicketServicio(Base, BaseModelMixin):
     __tablename__ = "tickets_servicio"
 
     id_cliente: Mapped[int] = mapped_column(Integer, ForeignKey("clientes.id"), nullable=False)
-    id_usuario: Mapped[int] = mapped_column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    id_usuario_apertura: Mapped[int] = mapped_column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    id_tecnico: Mapped[int | None] = mapped_column(Integer, ForeignKey("usuarios.id"), nullable=True)
     descripcion_problema: Mapped[str] = mapped_column(Text, nullable=False)
     tipo_equipo: Mapped[str] = mapped_column(String(50), nullable=False)
     equipo_modelo: Mapped[str] = mapped_column(String(150), nullable=False)
@@ -35,7 +36,7 @@ class TicketServicio(Base, BaseModelMixin):
         default=EstadoTicket.recibido,
         server_default=EstadoTicket.recibido.value,
     )
-    fecha_entrega: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)    
+    fecha_entrega: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     costo_mano_obra: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=0, server_default="0")
     costo_total: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     evidencias: Mapped[str | None] = mapped_column(Text, nullable=True)

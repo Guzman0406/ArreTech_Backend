@@ -3,11 +3,13 @@ import asyncio
 from app.core.database import AsyncSessionLocal
 from app.core.security import hashear_contrasena
 from app.modules.clientes.repository import crear_cliente, obtener_cliente_por_telefono
-from app.modules.productos.repository import crear_producto, obtener_producto_por_nombre
+from app.modules.productos.repository import obtener_producto_por_nombre
+from app.modules.productos.schemas import ProductoCreate
+from app.modules.productos.service import crear as crear_producto
 from app.modules.roles.repository import crear_rol, obtener_rol_por_nombre
 from app.modules.tickets.repository import listar_tickets
-from app.modules.tickets.schemas import DetalleAgregar, TicketCreate
-from app.modules.tickets.service import agregar_pieza, crear as crear_ticket
+from app.modules.tickets.schemas import DetalleAgregar, TicketActualizar, TicketCreate
+from app.modules.tickets.service import actualizar as actualizar_ticket, agregar_pieza, crear as crear_ticket
 from app.modules.usuarios.repository import (
     actualizar_usuario,
     crear_usuario,
@@ -99,16 +101,18 @@ async def seed() -> None:
                 print(f"Producto ya existia: {datos['nombre']}")
                 continue
 
-            crear_producto(
+            await crear_producto(
                 db,
-                nombre=datos["nombre"],
-                descripcion=None,
-                categoria=None,
-                precio=datos["precio"],
-                stock_actual=datos["stock_actual"],
-                stock_minimo=datos["stock_minimo"],
+                admin,
+                ProductoCreate(
+                    nombre=datos["nombre"],
+                    descripcion=None,
+                    categoria=None,
+                    precio=datos["precio"],
+                    stock_actual=datos["stock_actual"],
+                    stock_minimo=datos["stock_minimo"],
+                ),
             )
-            await db.commit()
             print(f"Producto creado: {datos['nombre']}")
 
         clientes_creados = {}
@@ -148,14 +152,24 @@ async def seed() -> None:
                     fecha_entrega=None,
                 ),
             )
+
+            ticket = await actualizar_ticket(
+                db,
+                caja,
+                "Ventas/Caja",
+                ticket.uuid,
+                TicketActualizar(tecnico_uuid=str(tecnico.uuid)),
+            )
+
             ssd = await obtener_producto_por_nombre(db, "SSD 480GB")
             await agregar_pieza(
                 db,
                 ticket.uuid,
                 tecnico,
+                "Técnicos",
                 DetalleAgregar(producto_uuid=str(ssd.uuid), cantidad=1),
             )
-            print("Ticket demo creado, con 1 SSD agregado")
+            print("Ticket demo creado, con tecnico asignado y 1 SSD agregado")
 
         ventas_existentes = await listar_ventas(db)
         if ventas_existentes:

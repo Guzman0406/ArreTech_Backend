@@ -19,7 +19,7 @@ async def listar_tickets(
     *,
     estado: EstadoTicket | None = None,
     id_cliente: int | None = None,
-    id_usuario: int | None = None,
+    id_tecnico: int | None = None,
 ) -> list[TicketServicio]:
     stmt = select(TicketServicio).where(TicketServicio.deleted_at.is_(None))
 
@@ -29,8 +29,8 @@ async def listar_tickets(
     if id_cliente is not None:
         stmt = stmt.where(TicketServicio.id_cliente == id_cliente)
 
-    if id_usuario is not None:
-        stmt = stmt.where(TicketServicio.id_usuario == id_usuario)
+    if id_tecnico is not None:
+        stmt = stmt.where(TicketServicio.id_tecnico == id_tecnico)
 
     stmt = stmt.order_by(TicketServicio.created_at.desc())
 
@@ -43,7 +43,7 @@ def crear_ticket(
     db: AsyncSession,
     *,
     id_cliente: int,
-    id_usuario: int,
+    id_usuario_apertura: int,
     tipo_equipo: str,
     equipo_modelo: str,
     numero_serie: str | None,
@@ -53,7 +53,7 @@ def crear_ticket(
 ) -> TicketServicio:
     ticket = TicketServicio(
         id_cliente=id_cliente,
-        id_usuario=id_usuario,
+        id_usuario_apertura=id_usuario_apertura,
         tipo_equipo=tipo_equipo,
         equipo_modelo=equipo_modelo,
         numero_serie=numero_serie,

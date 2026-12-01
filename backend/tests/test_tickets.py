@@ -56,14 +56,22 @@ async def test_flujo_completo_de_ticket_con_pieza(db):
     )
     ticket = await crear(db, caja, datos_ticket)
     assert ticket.estado == EstadoTicket.recibido
+    assert ticket.usuario_apertura_uuid == str(caja.uuid)
+    assert ticket.tecnico_uuid is None
 
     entradas = await listar_bitacora(db, entidad="ticket")
     assert any(e.entidad_uuid == ticket.uuid and e.accion == "crear" for e in entradas)
+
+    ticket_asignado = await actualizar(
+        db, caja, "Ventas/Caja", ticket.uuid, TicketActualizar(tecnico_uuid=str(tecnico.uuid))
+    )
+    assert ticket_asignado.tecnico_uuid == str(tecnico.uuid)
 
     ticket_con_pieza = await agregar_pieza(
         db,
         ticket.uuid,
         tecnico,
+        "Técnicos",
         DetalleAgregar(producto_uuid=str(producto.uuid), cantidad=2),
     )
     assert len(ticket_con_pieza.detalle) == 1
@@ -76,7 +84,7 @@ async def test_flujo_completo_de_ticket_con_pieza(db):
     assert any(e.accion == "agregar_pieza" and e.entidad_uuid == ticket.uuid for e in entradas)
 
     detalle_uuid = ticket_con_pieza.detalle[0].uuid
-    ticket_sin_pieza = await quitar_pieza(db, ticket.uuid, tecnico, detalle_uuid)
+    ticket_sin_pieza = await quitar_pieza(db, ticket.uuid, tecnico, "Técnicos", detalle_uuid)
     assert len(ticket_sin_pieza.detalle) == 0
     assert ticket_sin_pieza.costo_total == 0
 
@@ -86,7 +94,9 @@ async def test_flujo_completo_de_ticket_con_pieza(db):
     entradas = await listar_bitacora(db, entidad="ticket")
     assert any(e.accion == "quitar_pieza" and e.entidad_uuid == ticket.uuid for e in entradas)
 
-    actualizado = await actualizar(db, caja, ticket.uuid, TicketActualizar(estado=EstadoTicket.en_diagnostico))
+    actualizado = await actualizar(
+        db, caja, "Ventas/Caja", ticket.uuid, TicketActualizar(estado=EstadoTicket.en_diagnostico)
+    )
     assert actualizado.estado == EstadoTicket.en_diagnostico
 
     entradas = await listar_bitacora(db, entidad="ticket")

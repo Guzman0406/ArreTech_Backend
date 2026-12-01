@@ -35,7 +35,7 @@ async def test_catalogo_junta_tickets_y_ventas(db):
     ticket = crear_ticket(
         db,
         id_cliente=cliente.id,
-        id_usuario=usuario.id,
+        id_usuario_apertura=usuario.id,        
         tipo_equipo="Laptop",
         equipo_modelo="Dell XPS",
         numero_serie=None,
