@@ -35,6 +35,7 @@ class DetalleTicketResponse(BaseModel):
 
 class TicketResponse(BaseModel):
     uuid: str
+    fecha_creacion: datetime
     cliente_uuid: str
     cliente_nombre: str
     tipo_equipo: str

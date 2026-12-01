@@ -51,6 +51,7 @@ async def _venta_a_respuesta(db: AsyncSession, venta: Venta) -> VentaResponse:
 
     return VentaResponse(
         uuid=str(venta.uuid),
+        fecha_creacion=venta.created_at,
         cliente_uuid=cliente_uuid,
         cliente_nombre=cliente_nombre,
         usuario_uuid=str(usuario.uuid),

@@ -55,6 +55,7 @@ async def _ticket_a_respuesta(db: AsyncSession, ticket: TicketServicio) -> Ticke
 
     return TicketResponse(
         uuid=str(ticket.uuid),
+        fecha_creacion=ticket.created_at,
         cliente_uuid=str(cliente.uuid),
         cliente_nombre=cliente.nombre,
         tipo_equipo=ticket.tipo_equipo,

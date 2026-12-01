@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.security import hashear_contrasena
 from app.modules.bitacora.repository import registrar_bitacora_sin_commit
-from app.modules.roles.repository import obtener_rol_por_id, obtener_rol_por_uuid
+from app.modules.roles.repository import obtener_rol_por_id, obtener_rol_por_uuid, obtener_rol_por_nombre
 from app.modules.usuarios.models import Usuario
 from app.modules.usuarios.repository import (
     actualizar_usuario,
@@ -15,7 +15,8 @@ from app.modules.usuarios.repository import (
     obtener_usuario_por_uuid,
 )
 from app.modules.usuarios.schemas import UsuarioCreate, UsuarioResponse, UsuarioUpdate
-
+from app.modules.usuarios.repository import listar_usuarios_por_rol
+from app.modules.usuarios.schemas import TecnicoResponse
 
 def _a_respuesta(usuario, rol_nombre: str) -> UsuarioResponse:
     return UsuarioResponse(
@@ -155,3 +156,12 @@ async def eliminar(db: AsyncSession, usuario_actual: Usuario, usuario_uuid: str)
     )
 
     await db.commit()
+    
+
+async def listar_tecnicos(db: AsyncSession) -> list[TecnicoResponse]:
+    rol = await obtener_rol_por_nombre(db, "Técnicos")
+    if rol is None:
+        return []
+
+    tecnicos = await listar_usuarios_por_rol(db, rol.id)
+    return [TecnicoResponse(uuid=str(t.uuid), nombre=t.nombre, apellido=t.apellido) for t in tecnicos]

@@ -5,22 +5,24 @@ from app.core.database import get_db
 from app.core.dependencies import requiere_rol
 from app.core.responses import success_response
 from app.modules.usuarios.schemas import UsuarioCreate, UsuarioUpdate
-from app.modules.usuarios.service import actualizar, crear, eliminar, listar, obtener
+from app.modules.usuarios.service import actualizar, crear, eliminar, listar, listar_tecnicos, obtener
 
-router = APIRouter(
-    prefix="/api/v1/usuarios",
-    tags=["Usuarios"],
-    dependencies=[Depends(requiere_rol("Administrador"))],
-)
+router = APIRouter(prefix="/api/v1/usuarios", tags=["Usuarios"])
 
 
-@router.get("")
+@router.get("", dependencies=[Depends(requiere_rol("Administrador"))])
 async def listar_usuarios_endpoint(db: AsyncSession = Depends(get_db)):
     resultado = await listar(db)
     return success_response(data=[u.model_dump() for u in resultado])
 
 
-@router.post("")
+@router.get("/tecnicos", dependencies=[Depends(requiere_rol("Administrador", "Ventas/Caja", "Técnicos"))])
+async def listar_tecnicos_endpoint(db: AsyncSession = Depends(get_db)):
+    resultado = await listar_tecnicos(db)
+    return success_response(data=[t.model_dump() for t in resultado])
+
+
+@router.post("", dependencies=[Depends(requiere_rol("Administrador"))])
 async def crear_usuario_endpoint(
     datos: UsuarioCreate,
     usuario_actual=Depends(requiere_rol("Administrador")),
@@ -30,7 +32,7 @@ async def crear_usuario_endpoint(
     return success_response(data=resultado.model_dump())
 
 
-@router.get("/{usuario_uuid}")
+@router.get("/{usuario_uuid}", dependencies=[Depends(requiere_rol("Administrador"))])
 async def obtener_usuario_endpoint(
     usuario_uuid: str,
     db: AsyncSession = Depends(get_db),
@@ -39,7 +41,7 @@ async def obtener_usuario_endpoint(
     return success_response(data=resultado.model_dump())
 
 
-@router.patch("/{usuario_uuid}")
+@router.patch("/{usuario_uuid}", dependencies=[Depends(requiere_rol("Administrador"))])
 async def actualizar_usuario_endpoint(
     usuario_uuid: str,
     datos: UsuarioUpdate,
@@ -50,7 +52,7 @@ async def actualizar_usuario_endpoint(
     return success_response(data=resultado.model_dump())
 
 
-@router.delete("/{usuario_uuid}")
+@router.delete("/{usuario_uuid}", dependencies=[Depends(requiere_rol("Administrador"))])
 async def eliminar_usuario_endpoint(
     usuario_uuid: str,
     usuario_actual=Depends(requiere_rol("Administrador")),

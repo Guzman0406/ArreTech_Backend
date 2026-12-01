@@ -10,12 +10,14 @@ from app.modules.usuarios.repository import obtener_usuario_por_id
 from app.modules.bitacora.repository import registrar_bitacora_sin_commit
 
 
-def _a_respuesta(movimiento, producto, usuario_uuid: str) -> MovimientoResponse:
+def _a_respuesta(movimiento, producto, usuario) -> MovimientoResponse:
     return MovimientoResponse(
         uuid=str(movimiento.uuid),
+        fecha_creacion=movimiento.created_at,
         producto_uuid=str(producto.uuid),
         producto_nombre=producto.nombre,
-        usuario_uuid=usuario_uuid,
+        usuario_uuid=str(usuario.uuid),
+        usuario_nombre=f"{usuario.nombre} {usuario.apellido}",
         tipo_movimiento=movimiento.tipo_movimiento,
         cantidad=movimiento.cantidad,
         referencia=movimiento.referencia,
@@ -41,7 +43,7 @@ async def listar(
     for movimiento in movimientos:
         producto = await obtener_producto_por_id(db, movimiento.id_producto)
         usuario = await obtener_usuario_por_id(db, movimiento.id_usuario)
-        resultado.append(_a_respuesta(movimiento, producto, str(usuario.uuid)))
+        resultado.append(_a_respuesta(movimiento, producto, usuario))    
     return resultado
 
 
@@ -81,4 +83,4 @@ async def registrar(db: AsyncSession, usuario_actual: Usuario, datos: Movimiento
     await db.refresh(producto)
     await db.refresh(movimiento)
 
-    return _a_respuesta(movimiento, producto, str(usuario_actual.uuid))
+    return _a_respuesta(movimiento, producto, usuario_actual)

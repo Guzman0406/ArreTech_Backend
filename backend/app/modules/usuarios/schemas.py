@@ -31,3 +31,9 @@ class UsuarioResponse(BaseModel):
     telefono: str | None
     estado: EstadoUsuario
     rol: str
+
+
+class TecnicoResponse(BaseModel):
+    uuid: str
+    nombre: str
+    apellido: str

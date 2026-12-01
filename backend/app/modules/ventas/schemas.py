@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, Field
@@ -23,6 +24,7 @@ class DetalleVentaResponse(BaseModel):
 
 class VentaResponse(BaseModel):
     uuid: str
+    fecha_creacion: datetime
     cliente_uuid: str | None
     cliente_nombre: str | None
     usuario_uuid: str

@@ -29,6 +29,12 @@ async def listar_usuarios(db: AsyncSession) -> list[Usuario]:
     return list(resultado.scalars().all())
 
 
+async def listar_usuarios_por_rol(db: AsyncSession, id_rol: int) -> list[Usuario]:
+    stmt = select(Usuario).where(Usuario.id_rol == id_rol, Usuario.deleted_at.is_(None)).order_by(Usuario.nombre)
+    resultado = await db.execute(stmt)
+    return list(resultado.scalars().all())
+
+
 def crear_usuario(
     db: AsyncSession,
     *,
