@@ -57,18 +57,21 @@ async def actualizar(db: AsyncSession, cliente_uuid: str, datos: ClienteUpdate) 
     if cliente is None:
         raise NotFoundError("Cliente no encontrado")
 
+    campos = datos.model_fields_set
     cambios = {}
 
-    if datos.telefono is not None:
-        existente = await obtener_cliente_por_telefono(db, datos.telefono)
-        if existente is not None and existente.id != cliente.id:
-            raise ConflictError("Ya existe un cliente con ese telefono")
+    if "telefono" in campos:
+        if datos.telefono is not None:
+            existente = await obtener_cliente_por_telefono(db, datos.telefono)
+            if existente is not None and existente.id != cliente.id:
+                raise ConflictError("Ya existe un cliente con ese telefono")
         cambios["telefono"] = datos.telefono
 
-    if datos.correo is not None:
-        existente = await obtener_cliente_por_correo(db, datos.correo)
-        if existente is not None and existente.id != cliente.id:
-            raise ConflictError("Ya existe un cliente con ese correo")
+    if "correo" in campos:
+        if datos.correo is not None:
+            existente = await obtener_cliente_por_correo(db, datos.correo)
+            if existente is not None and existente.id != cliente.id:
+                raise ConflictError("Ya existe un cliente con ese correo")
         cambios["correo"] = datos.correo
 
     telefono_final = cambios.get("telefono", cliente.telefono)
@@ -76,7 +79,9 @@ async def actualizar(db: AsyncSession, cliente_uuid: str, datos: ClienteUpdate) 
     if telefono_final is None and correo_final is None:
         raise BadRequestError("El cliente debe tener al menos telefono o correo")
 
-    if datos.nombre is not None:
+    if "nombre" in campos:
+        if datos.nombre is None:
+            raise BadRequestError("El nombre no puede ser nulo")
         cambios["nombre"] = datos.nombre
 
     cliente = await actualizar_cliente(db, cliente, cambios)

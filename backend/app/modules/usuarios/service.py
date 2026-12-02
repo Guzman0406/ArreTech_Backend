@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.core.security import hashear_contrasena
 from app.modules.bitacora.repository import registrar_bitacora_sin_commit
 from app.modules.roles.repository import obtener_rol_por_id, obtener_rol_por_uuid, obtener_rol_por_nombre
@@ -98,27 +98,40 @@ async def actualizar(
     if usuario is None:
         raise NotFoundError("Usuario no encontrado")
 
+    campos = datos.model_fields_set
     cambios = {}
 
-    if datos.rol_uuid is not None:
+    if "rol_uuid" in campos:
+        if datos.rol_uuid is None:
+            raise BadRequestError("El rol no puede ser nulo")
         rol_nuevo = await obtener_rol_por_uuid(db, datos.rol_uuid)
         if rol_nuevo is None:
             raise NotFoundError("El rol indicado no existe")
         cambios["id_rol"] = rol_nuevo.id
 
-    if datos.numero_empleado is not None:
-        existente = await obtener_usuario_por_numero_empleado(db, datos.numero_empleado)
-        if existente is not None and existente.id != usuario.id:
-            raise ConflictError("Ya existe un usuario con ese numero de empleado")
+    if "numero_empleado" in campos:
+        if datos.numero_empleado is not None:
+            existente = await obtener_usuario_por_numero_empleado(db, datos.numero_empleado)
+            if existente is not None and existente.id != usuario.id:
+                raise ConflictError("Ya existe un usuario con ese numero de empleado")
         cambios["numero_empleado"] = datos.numero_empleado
 
-    if datos.nombre is not None:
+    if "nombre" in campos:
+        if datos.nombre is None:
+            raise BadRequestError("El nombre no puede ser nulo")
         cambios["nombre"] = datos.nombre
-    if datos.apellido is not None:
+
+    if "apellido" in campos:
+        if datos.apellido is None:
+            raise BadRequestError("El apellido no puede ser nulo")
         cambios["apellido"] = datos.apellido
-    if datos.telefono is not None:
+
+    if "telefono" in campos:
         cambios["telefono"] = datos.telefono
-    if datos.estado is not None:
+
+    if "estado" in campos:
+        if datos.estado is None:
+            raise BadRequestError("El estado no puede ser nulo")
         cambios["estado"] = datos.estado
 
     usuario = actualizar_usuario(db, usuario, cambios)
@@ -156,7 +169,7 @@ async def eliminar(db: AsyncSession, usuario_actual: Usuario, usuario_uuid: str)
     )
 
     await db.commit()
-    
+
 
 async def listar_tecnicos(db: AsyncSession) -> list[TecnicoResponse]:
     rol = await obtener_rol_por_nombre(db, "Técnicos")

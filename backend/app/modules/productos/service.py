@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.modules.bitacora.repository import registrar_bitacora_sin_commit
 from app.modules.productos.repository import (
     actualizar_producto,
@@ -76,21 +76,32 @@ async def actualizar(
     if producto is None:
         raise NotFoundError("Producto no encontrado")
 
+    campos = datos.model_fields_set
     cambios = {}
 
-    if datos.nombre is not None and datos.nombre != producto.nombre:
-        existente = await obtener_producto_por_nombre(db, datos.nombre)
-        if existente is not None and existente.id != producto.id:
-            raise ConflictError("Ya existe un producto con ese nombre")
+    if "nombre" in campos:
+        if datos.nombre is None:
+            raise BadRequestError("El nombre no puede ser nulo")
+        if datos.nombre != producto.nombre:
+            existente = await obtener_producto_por_nombre(db, datos.nombre)
+            if existente is not None and existente.id != producto.id:
+                raise ConflictError("Ya existe un producto con ese nombre")
         cambios["nombre"] = datos.nombre
 
-    if datos.descripcion is not None:
+    if "descripcion" in campos:
         cambios["descripcion"] = datos.descripcion
-    if datos.categoria is not None:
+
+    if "categoria" in campos:
         cambios["categoria"] = datos.categoria
-    if datos.precio is not None:
+
+    if "precio" in campos:
+        if datos.precio is None:
+            raise BadRequestError("El precio no puede ser nulo")
         cambios["precio"] = datos.precio
-    if datos.stock_minimo is not None:
+
+    if "stock_minimo" in campos:
+        if datos.stock_minimo is None:
+            raise BadRequestError("El stock minimo no puede ser nulo")
         cambios["stock_minimo"] = datos.stock_minimo
 
     producto = actualizar_producto(db, producto, cambios)
